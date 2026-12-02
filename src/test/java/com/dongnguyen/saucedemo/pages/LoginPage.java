@@ -1,0 +1,52 @@
+package com.dongnguyen.saucedemo.pages;
+
+import com.dongnguyen.saucedemo.config.Config;
+import io.qameta.allure.Step;
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebDriver;
+
+public class LoginPage extends BasePage {
+
+    private static final By USERNAME = dataTest("username");
+    private static final By PASSWORD = dataTest("password");
+    private static final By LOGIN_BUTTON = dataTest("login-button");
+    private static final By ERROR_MESSAGE = dataTest("error");
+
+    public LoginPage(WebDriver driver) {
+        super(driver);
+    }
+
+    @Step("Open the login page")
+    public LoginPage open() {
+        driver.get(Config.baseUrl());
+        visible(LOGIN_BUTTON);
+        return this;
+    }
+
+    @Step("Log in as {username}")
+    public ProductsPage loginAs(String username, String password) {
+        submit(username, password);
+        return new ProductsPage(driver);
+    }
+
+    /** Use for negative cases: stays on the login page so the test can read the error. */
+    @Step("Try to log in as '{username}'")
+    public LoginPage attemptLogin(String username, String password) {
+        submit(username, password);
+        return this;
+    }
+
+    public String errorMessage() {
+        return textOf(ERROR_MESSAGE);
+    }
+
+    public boolean isErrorShown() {
+        return isDisplayed(ERROR_MESSAGE);
+    }
+
+    private void submit(String username, String password) {
+        type(USERNAME, username);
+        type(PASSWORD, password);
+        click(LOGIN_BUTTON);
+    }
+}
