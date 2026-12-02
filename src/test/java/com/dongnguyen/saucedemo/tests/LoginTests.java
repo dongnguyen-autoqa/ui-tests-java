@@ -8,6 +8,8 @@ import io.qameta.allure.Feature;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
+import java.time.Duration;
+
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 
@@ -28,11 +30,12 @@ public class LoginTests extends BaseTest {
     }
 
     @Test(description = "A slow login (performance_glitch_user) still completes within the wait timeout")
-    @Description("This account delays the login on purpose; explicit waits must absorb it without Thread.sleep.")
+    @Description("This account delays the login by about 5 s on purpose. An explicit wait of 20 s for this one page "
+            + "load absorbs it without Thread.sleep and leaves headroom on a busy CI runner.")
     public void slowLoginCompletesWithinTimeout() {
         ProductsPage products = new LoginPage(driver())
                 .open()
-                .loginAs(Config.get("user.glitch"), Config.password());
+                .loginAs(Config.get("user.glitch"), Config.password(), Duration.ofSeconds(20));
 
         assertTrue(products.isLoaded(), "Products page should be shown after the slow login");
     }

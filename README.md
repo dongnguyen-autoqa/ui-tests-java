@@ -45,8 +45,8 @@ src/test/resources/
 |---|---|---|
 | Login | Standard user logs in and sees the 6 products | Happy path (smoke) |
 | Login | Empty username, empty password, wrong password, unknown user, locked account each show the right error and stay on the login page | Equivalence partitioning, data-driven |
-| Login | A deliberately slow login (`performance_glitch_user`) completes within the wait timeout | Explicit waits under delay |
-| Session | Opening `/inventory.html` without logging in is refused; after logout it is refused again | Access control |
+| Login | A deliberately slow login (`performance_glitch_user`, about 5 s) completes; this one page load gets a 20 s wait instead of the default 10 s | Explicit waits under delay |
+| Login (session) | Opening `/inventory.html` without logging in is refused; after logout it is refused again | Access control |
 | Sorting | Default sort is Name (A to Z) | Default state |
 | Sorting | Name A-Z / Z-A and price low-high / high-low order the list correctly | Data-driven; the expected order is computed from the page data, not hard-coded |
 | Cart | Added products appear on the badge and in the cart | Happy path (smoke) |
@@ -100,7 +100,7 @@ In CI, the Allure results and Surefire reports are uploaded as build artifacts o
 - **Page Object Model.** Pages hold locators and actions; tests hold only assertions, so a UI change is fixed in one place.
 - **Stable locators.** Elements are found by their `data-test` attributes, not by CSS classes or XPath that break with styling changes.
 - **Explicit waits only.** `WebDriverWait` with expected conditions, never `Thread.sleep`. Every page object waits in its constructor until its page is really shown, and state checks after a click (cart badge, Add/Remove button, cart list) wait for the expected state, so a test never reads the previous page by mistake.
-- **Isolated tests.** Each test opens its own browser, so tests run in parallel and in any order. Thread counts are capped at 3 for methods and for data-driven rows (TestNG's default is 10) to suit a small CI runner.
+- **Isolated tests.** Each test opens its own browser, so tests run in parallel and in any order. Test methods and data-driven rows share one pool of 3 threads (TestNG's default is a separate pool of 10 per data provider), so at most about 6 browsers run at once on a small CI runner.
 - **Fluent page methods.** `loginAs` returns the next page (`ProductsPage`); `attemptLogin` stays on `LoginPage` for negative cases.
 - **Money as `BigDecimal`.** Prices and totals are compared exactly; `double` would make 29.99 + 49.99 a rounding problem.
 - **Tests that can fail.** Verified that the suite catches real defects: 9 of 24 fail as `problem_user` (see above), each with a clear message and a screenshot.

@@ -3,13 +3,17 @@ package com.dongnguyen.saucedemo.pages;
 import com.dongnguyen.saucedemo.model.SortOption;
 import io.qameta.allure.Step;
 import org.openqa.selenium.By;
+import org.openqa.selenium.ElementClickInterceptedException;
+import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.Select;
+import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 
 public class ProductsPage extends BasePage {
@@ -26,9 +30,15 @@ public class ProductsPage extends BasePage {
 
     /** Waits until the products page is really shown, so no test reads state from the previous page. */
     public ProductsPage(WebDriver driver) {
+        this(driver, null);
+    }
+
+    /** Same, with a longer wait for a page load that is slow on purpose (performance_glitch_user). */
+    public ProductsPage(WebDriver driver, Duration loadTimeout) {
         super(driver);
-        wait.until(ExpectedConditions.urlContains("/inventory.html"));
-        visible(SORT_DROPDOWN);
+        WebDriverWait loadWait = loadTimeout == null ? wait : new WebDriverWait(driver, loadTimeout);
+        loadWait.until(ExpectedConditions.urlContains("/inventory.html"));
+        loadWait.until(ExpectedConditions.visibilityOfElementLocated(SORT_DROPDOWN));
     }
 
     public boolean isLoaded() {
@@ -108,7 +118,15 @@ public class ProductsPage extends BasePage {
         } catch (TimeoutException e) {
             // fall through and report what is shown
         }
-        return isDisplayed(CART_BADGE) ? Integer.parseInt(driver.findElement(CART_BADGE).getText()) : 0;
+        try {
+            return driver.findElements(CART_BADGE).stream()
+                    .filter(WebElement::isDisplayed)
+                    .findFirst()
+                    .map(badge -> Integer.parseInt(badge.getText()))
+                    .orElse(0);
+        } catch (StaleElementReferenceException e) {
+            return waitForCartBadgeCount(expected); // re-rendered while reading: read again
+        }
     }
 
     @Step("Open the cart")
@@ -120,7 +138,13 @@ public class ProductsPage extends BasePage {
     @Step("Log out")
     public LoginPage logout() {
         click(MENU_BUTTON);
-        click(LOGOUT_LINK);
+        try {
+            click(LOGOUT_LINK);
+        } catch (ElementClickInterceptedException e) {
+            // The side menu slides in; a click during the animation can hit the overlay. Retry once.
+            visible(LOGOUT_LINK);
+            click(LOGOUT_LINK);
+        }
         return new LoginPage(driver).waitUntilShown();
     }
 

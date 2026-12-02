@@ -5,6 +5,8 @@ import io.qameta.allure.Step;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 
+import java.time.Duration;
+
 public class LoginPage extends BasePage {
 
     private static final By USERNAME = dataTest("username");
@@ -38,6 +40,13 @@ public class LoginPage extends BasePage {
     public ProductsPage loginAs(String username, String password) {
         submit(username, password);
         return new ProductsPage(driver);
+    }
+
+    /** For accounts whose login is slow on purpose: waits up to loadTimeout for the products page. */
+    @Step("Log in as {username} (slow login)")
+    public ProductsPage loginAs(String username, String password, Duration loadTimeout) {
+        submit(username, password);
+        return new ProductsPage(driver, loadTimeout);
     }
 
     /** Use for negative cases: stays on the login page so the test can read the error. */
