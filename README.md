@@ -24,11 +24,13 @@ src/test/java/com/dongnguyen/saucedemo/
   driver/DriverFactory.java   one WebDriver per thread (ThreadLocal); Chrome, Edge or Firefox
   pages/                      Page Objects: locators and actions, no assertions
     BasePage.java             explicit waits and shared helpers
-    LoginPage.java
-    ProductsPage.java
+    LoginPage.java, ProductsPage.java, CartPage.java
+    CheckoutInfoPage.java, CheckoutOverviewPage.java, CheckoutCompletePage.java
+    Money.java                reads "$29.99" style amounts as BigDecimal
+  model/                      SortOption (enum), Customer (record)
   tests/                      test classes: assertions only, no locators
     BaseTest.java             fresh browser per test, screenshot on failure
-    LoginTests.java
+    LoginTests.java, ProductSortTests.java, CartTests.java, CheckoutTests.java
 src/test/resources/
   config.properties           base URL, browser, headless, timeout, demo accounts
   suites/regression.xml       all tests, 3 parallel threads
@@ -37,12 +39,38 @@ src/test/resources/
 
 ## Test coverage
 
+21 tests across 4 features.
+
 | Feature | Test | Technique |
 |---|---|---|
 | Login | Standard user logs in and sees the 6 products | Happy path (smoke) |
-| Login | Empty username, empty password, wrong password, unknown user, locked account each show the right error and stay on the login page | Equivalence partitioning, data-driven (DataProvider) |
+| Login | Empty username, empty password, wrong password, unknown user, locked account each show the right error and stay on the login page | Equivalence partitioning, data-driven |
+| Sorting | Default sort is Name (A to Z) | Default state |
+| Sorting | Name A-Z / Z-A and price low-high / high-low order the list correctly | Data-driven; the expected order is computed from the page data, not hard-coded |
+| Cart | Added products appear on the badge and in the cart | Happy path (smoke) |
+| Cart | A product whose name has special characters can be added | Edge case |
+| Cart | Remove from the products page, remove the last item in the cart, cart keeps items across pages | State transitions |
+| Checkout | Complete an order end to end, cart is empty afterwards | End-to-end (smoke) |
+| Checkout | Item total = sum of prices, tax = 8%, total = item total + tax; overview prices match the products page | Calculation check with `BigDecimal` |
+| Checkout | Missing first name, last name or postal code each block checkout with their own error | Equivalence partitioning, data-driven |
 
-More features (product sorting, cart, checkout) are in progress.
+### Do the tests catch real bugs?
+
+Sauce Demo ships a `problem_user` account with deliberate defects. Running the whole suite as that user:
+
+```bash
+./mvnw test -Duser.standard=problem_user
+```
+
+fails **9 of 21 tests**, each on a real defect:
+
+| Defect of `problem_user` | Failing tests |
+|---|---|
+| Sorting does nothing, the list keeps its order | 3 sorting tests |
+| Add / Remove buttons of some products do not work | 2 cart tests |
+| The Last Name field cannot be typed in, so checkout always reports a missing last name | 2 missing-info tests, 2 checkout tests |
+
+The same suite passes 21 of 21 with `standard_user`.
 
 ## How to run
 
@@ -72,5 +100,6 @@ In CI, the Allure results and Surefire reports are uploaded as build artifacts o
 - **Explicit waits only.** `WebDriverWait` with expected conditions, never `Thread.sleep`.
 - **Isolated tests.** Each test opens its own browser, so tests run in parallel and in any order.
 - **Fluent page methods.** `loginAs` returns the next page (`ProductsPage`); `attemptLogin` stays on `LoginPage` for negative cases.
+- **Money as `BigDecimal`.** Prices and totals are compared exactly; `double` would make 29.99 + 49.99 a rounding problem.
 - **Tests that can fail.** Each assertion was checked by breaking its input on purpose and confirming the test fails with a clear message.
 - **Chrome pop-up handled.** The demo password is on public breach lists, so Chrome's password-leak warning is turned off in the driver options; otherwise it can cover the page.

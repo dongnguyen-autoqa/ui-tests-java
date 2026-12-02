@@ -1,6 +1,9 @@
 package com.dongnguyen.saucedemo.tests;
 
+import com.dongnguyen.saucedemo.config.Config;
 import com.dongnguyen.saucedemo.driver.DriverFactory;
+import com.dongnguyen.saucedemo.pages.LoginPage;
+import com.dongnguyen.saucedemo.pages.ProductsPage;
 import io.qameta.allure.Allure;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
@@ -32,6 +35,13 @@ public abstract class BaseTest {
 
     protected WebDriver driver() {
         return DriverFactory.getDriver();
+    }
+
+    /** Shortcut for tests whose subject is not the login itself. */
+    protected ProductsPage loginAsStandardUser() {
+        return new LoginPage(driver())
+                .open()
+                .loginAs(Config.get("user.standard"), Config.password());
     }
 
     private void attachScreenshot(String testName) {
