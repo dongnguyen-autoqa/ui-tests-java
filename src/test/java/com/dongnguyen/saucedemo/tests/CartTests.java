@@ -8,7 +8,6 @@ import org.testng.annotations.Test;
 import java.util.List;
 
 import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 
 @Feature("Cart")
@@ -24,7 +23,7 @@ public class CartTests extends BaseTest {
                 .addToCart(BACKPACK)
                 .addToCart(BIKE_LIGHT);
 
-        assertEquals(products.cartBadgeCount(), 2, "Badge should count 2 items");
+        assertEquals(products.waitForCartBadgeCount(2), 2, "Badge should count 2 items");
 
         CartPage cart = products.openCart();
         assertTrue(cart.isLoaded(), "Cart page should open");
@@ -46,8 +45,8 @@ public class CartTests extends BaseTest {
                 .addToCart(BIKE_LIGHT)
                 .removeFromCart(BACKPACK);
 
-        assertEquals(products.cartBadgeCount(), 1);
-        assertFalse(products.isInCart(BACKPACK), "Backpack should no longer be in the cart");
+        assertEquals(products.waitForCartBadgeCount(1), 1);
+        assertTrue(products.isNotInCart(BACKPACK), "Backpack button should be back to 'Add to cart'");
     }
 
     @Test(description = "Removing the last item in the cart leaves an empty cart and hides the badge")
@@ -57,8 +56,8 @@ public class CartTests extends BaseTest {
                 .openCart()
                 .remove(BACKPACK);
 
-        assertTrue(cart.itemNames().isEmpty(), "Cart should be empty");
-        assertEquals(cart.continueShopping().cartBadgeCount(), 0, "Badge should be hidden");
+        assertTrue(cart.itemNamesOnceCountIs(0).isEmpty(), "Cart should be empty");
+        assertEquals(cart.continueShopping().waitForCartBadgeCount(0), 0, "Badge should be hidden");
     }
 
     @Test(description = "The cart keeps its items after continuing to shop")
@@ -68,7 +67,8 @@ public class CartTests extends BaseTest {
                 .openCart()
                 .continueShopping();
 
+        assertTrue(products.isLoaded(), "Continue shopping should return to the products page");
         assertTrue(products.isInCart(BACKPACK), "Backpack should still be in the cart");
-        assertEquals(products.cartBadgeCount(), 1);
+        assertEquals(products.waitForCartBadgeCount(1), 1);
     }
 }

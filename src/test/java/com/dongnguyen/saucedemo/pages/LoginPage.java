@@ -19,6 +19,17 @@ public class LoginPage extends BasePage {
     @Step("Open the login page")
     public LoginPage open() {
         driver.get(Config.baseUrl());
+        return waitUntilShown();
+    }
+
+    /** Opens a page URL directly, e.g. "/inventory.html", without logging in first. */
+    @Step("Open {path} directly")
+    public LoginPage openDirectly(String path) {
+        driver.get(Config.baseUrl() + path);
+        return waitUntilShown();
+    }
+
+    public LoginPage waitUntilShown() {
         visible(LOGIN_BUTTON);
         return this;
     }
@@ -41,7 +52,17 @@ public class LoginPage extends BasePage {
     }
 
     public boolean isErrorShown() {
-        return isDisplayed(ERROR_MESSAGE);
+        return appears(ERROR_MESSAGE);
+    }
+
+    /** True when the login form is shown at the site root (no other page path). */
+    public boolean isOnLoginPage() {
+        return isDisplayed(LOGIN_BUTTON) && currentPath().isEmpty();
+    }
+
+    /** Path after the base URL, e.g. "" on the login page or "/inventory.html". */
+    public String currentPath() {
+        return driver.getCurrentUrl().replace(Config.baseUrl(), "").replaceAll("^/$", "");
     }
 
     private void submit(String username, String password) {

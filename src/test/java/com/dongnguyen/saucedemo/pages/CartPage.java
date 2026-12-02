@@ -2,8 +2,10 @@ package com.dongnguyen.saucedemo.pages;
 
 import io.qameta.allure.Step;
 import org.openqa.selenium.By;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedConditions;
 
 import java.util.List;
 
@@ -16,6 +18,7 @@ public class CartPage extends BasePage {
 
     public CartPage(WebDriver driver) {
         super(driver);
+        wait.until(ExpectedConditions.urlContains("/cart.html"));
         visible(CHECKOUT);
     }
 
@@ -26,6 +29,16 @@ public class CartPage extends BasePage {
     /** Names of the items in the cart; empty list for an empty cart. */
     public List<String> itemNames() {
         return driver.findElements(ITEM_NAMES).stream().map(WebElement::getText).toList();
+    }
+
+    /** Waits up to the timeout for the cart to hold the expected number of items, then returns the names. */
+    public List<String> itemNamesOnceCountIs(int expectedCount) {
+        try {
+            wait.until(ExpectedConditions.numberOfElementsToBe(ITEM_NAMES, expectedCount));
+        } catch (TimeoutException e) {
+            // fall through and report what is shown
+        }
+        return itemNames();
     }
 
     @Step("Remove '{productName}' in the cart")

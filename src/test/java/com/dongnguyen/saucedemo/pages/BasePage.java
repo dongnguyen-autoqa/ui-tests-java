@@ -2,6 +2,8 @@ package com.dongnguyen.saucedemo.pages;
 
 import com.dongnguyen.saucedemo.config.Config;
 import org.openqa.selenium.By;
+import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -41,8 +43,32 @@ public abstract class BasePage {
         return visible(locator).getText();
     }
 
+    /** Instant check, no wait. One lookup, and a re-render between lookup and check counts as "not shown". */
     protected boolean isDisplayed(By locator) {
-        return !driver.findElements(locator).isEmpty() && driver.findElement(locator).isDisplayed();
+        try {
+            return driver.findElements(locator).stream().anyMatch(WebElement::isDisplayed);
+        } catch (StaleElementReferenceException e) {
+            return false;
+        }
+    }
+
+    /** Waits up to the timeout for the element to appear; false if it never does. */
+    protected boolean appears(By locator) {
+        try {
+            visible(locator);
+            return true;
+        } catch (TimeoutException e) {
+            return false;
+        }
+    }
+
+    /** Waits up to the timeout for the element to be gone; false if it stays. */
+    protected boolean disappears(By locator) {
+        try {
+            return wait.until(ExpectedConditions.invisibilityOfElementLocated(locator));
+        } catch (TimeoutException e) {
+            return false;
+        }
     }
 
     /** Sauce Demo marks its elements with data-test attributes, the most stable locator. */

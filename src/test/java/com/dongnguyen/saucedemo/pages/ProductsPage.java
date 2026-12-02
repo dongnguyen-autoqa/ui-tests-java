@@ -3,8 +3,10 @@ package com.dongnguyen.saucedemo.pages;
 import com.dongnguyen.saucedemo.model.SortOption;
 import io.qameta.allure.Step;
 import org.openqa.selenium.By;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.Select;
 
 import java.math.BigDecimal;
@@ -14,14 +16,19 @@ public class ProductsPage extends BasePage {
 
     private static final By TITLE = dataTest("title");
     private static final By INVENTORY_ITEMS = dataTest("inventory-item");
-    private static final By ITEM_NAMES = dataTest("inventory-item-name");
-    private static final By ITEM_PRICES = dataTest("inventory-item-price");
+    private static final By ITEM_NAME = dataTest("inventory-item-name");
+    private static final By ITEM_PRICE = dataTest("inventory-item-price");
     private static final By SORT_DROPDOWN = dataTest("product-sort-container");
     private static final By CART_BADGE = dataTest("shopping-cart-badge");
     private static final By CART_LINK = dataTest("shopping-cart-link");
+    private static final By MENU_BUTTON = By.id("react-burger-menu-btn");
+    private static final By LOGOUT_LINK = dataTest("logout-sidebar-link");
 
+    /** Waits until the products page is really shown, so no test reads state from the previous page. */
     public ProductsPage(WebDriver driver) {
         super(driver);
+        wait.until(ExpectedConditions.urlContains("/inventory.html"));
+        visible(SORT_DROPDOWN);
     }
 
     public boolean isLoaded() {
@@ -44,25 +51,25 @@ public class ProductsPage extends BasePage {
     }
 
     public List<String> productNames() {
-        visible(ITEM_NAMES);
-        return driver.findElements(ITEM_NAMES).stream().map(WebElement::getText).toList();
+        visible(ITEM_NAME);
+        return driver.findElements(ITEM_NAME).stream().map(WebElement::getText).toList();
     }
 
     public List<BigDecimal> productPrices() {
-        visible(ITEM_PRICES);
-        return driver.findElements(ITEM_PRICES).stream()
+        visible(ITEM_PRICE);
+        return driver.findElements(ITEM_PRICE).stream()
                 .map(e -> Money.parse(e.getText()))
                 .toList();
     }
 
-    /** Price shown on the products page for one product, e.g. "Sauce Labs Backpack" -> 29.99 */
+    /** Price of one product, read inside that product's own card, e.g. "Sauce Labs Backpack" -> 29.99 */
     public BigDecimal priceOf(String productName) {
-        List<String> names = productNames();
-        int index = names.indexOf(productName);
-        if (index < 0) {
-            throw new IllegalArgumentException("Product not on the page: " + productName + ", found " + names);
-        }
-        return productPrices().get(index);
+        visible(INVENTORY_ITEMS);
+        return driver.findElements(INVENTORY_ITEMS).stream()
+                .filter(card -> card.findElement(ITEM_NAME).getText().equals(productName))
+                .findFirst()
+                .map(card -> Money.parse(card.findElement(ITEM_PRICE).getText()))
+                .orElseThrow(() -> new IllegalArgumentException("Product not on the page: " + productName));
     }
 
     @Step("Add '{productName}' to the cart")
@@ -77,19 +84,44 @@ public class ProductsPage extends BasePage {
         return this;
     }
 
+    /** Waits for the product's button to show "Remove"; false if it never does. */
     public boolean isInCart(String productName) {
-        return isDisplayed(dataTest("remove-" + slug(productName)));
+        return appears(dataTest("remove-" + slug(productName)));
     }
 
-    /** Number on the cart icon; 0 when the badge is hidden (empty cart). */
-    public int cartBadgeCount() {
-        return isDisplayed(CART_BADGE) ? Integer.parseInt(textOf(CART_BADGE)) : 0;
+    /** Waits for the product's button to show "Add to cart"; false if it never does. */
+    public boolean isNotInCart(String productName) {
+        return appears(dataTest("add-to-cart-" + slug(productName)));
+    }
+
+    /**
+     * Waits up to the timeout for the cart badge to show the expected count (0 = badge hidden),
+     * then returns the count actually shown, so a failed assertion reports the real value.
+     */
+    public int waitForCartBadgeCount(int expected) {
+        try {
+            if (expected == 0) {
+                wait.until(ExpectedConditions.invisibilityOfElementLocated(CART_BADGE));
+            } else {
+                wait.until(ExpectedConditions.textToBe(CART_BADGE, String.valueOf(expected)));
+            }
+        } catch (TimeoutException e) {
+            // fall through and report what is shown
+        }
+        return isDisplayed(CART_BADGE) ? Integer.parseInt(driver.findElement(CART_BADGE).getText()) : 0;
     }
 
     @Step("Open the cart")
     public CartPage openCart() {
         click(CART_LINK);
         return new CartPage(driver);
+    }
+
+    @Step("Log out")
+    public LoginPage logout() {
+        click(MENU_BUTTON);
+        click(LOGOUT_LINK);
+        return new LoginPage(driver).waitUntilShown();
     }
 
     /** Sauce Demo builds button ids from the product name: "Sauce Labs Backpack" -> "sauce-labs-backpack" */

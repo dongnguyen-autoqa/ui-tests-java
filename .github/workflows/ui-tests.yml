@@ -14,6 +14,13 @@ on:
   schedule:
     - cron: "17 2 * * 1"   # every Monday, catches changes on the demo site
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -30,7 +37,7 @@ jobs:
           cache: maven
 
       - name: Run tests (headless Chrome)
-        run: ./mvnw -B test -Dsuite=${{ inputs.suite || 'regression' }} -Dheadless=true
+        run: ./mvnw -B test -Dsuite=${{ inputs.suite || 'regression' }}
 
       - name: Upload Allure results
         if: always()

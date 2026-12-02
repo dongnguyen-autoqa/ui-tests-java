@@ -24,6 +24,6 @@ public class CheckoutCompletePage extends BasePage {
     }
 
     public boolean isCartEmpty() {
-        return !isDisplayed(CART_BADGE);
+        return disappears(CART_BADGE);
     }
 }

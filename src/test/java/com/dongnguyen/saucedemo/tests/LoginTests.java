@@ -14,6 +14,9 @@ import static org.testng.Assert.assertTrue;
 @Feature("Login")
 public class LoginTests extends BaseTest {
 
+    private static final String NOT_LOGGED_IN_ERROR =
+            "Epic sadface: You can only access '/inventory.html' when you are logged in.";
+
     @Test(groups = {"smoke"}, description = "Standard user logs in and lands on the products page")
     public void standardUserCanLogIn() {
         ProductsPage products = new LoginPage(driver())
@@ -22,6 +25,16 @@ public class LoginTests extends BaseTest {
 
         assertTrue(products.isLoaded(), "Products page should be shown after a valid login");
         assertEquals(products.productCount(), 6, "Catalogue should list 6 products");
+    }
+
+    @Test(description = "A slow login (performance_glitch_user) still completes within the wait timeout")
+    @Description("This account delays the login on purpose; explicit waits must absorb it without Thread.sleep.")
+    public void slowLoginCompletesWithinTimeout() {
+        ProductsPage products = new LoginPage(driver())
+                .open()
+                .loginAs(Config.get("user.glitch"), Config.password());
+
+        assertTrue(products.isLoaded(), "Products page should be shown after the slow login");
     }
 
     /**
@@ -52,7 +65,23 @@ public class LoginTests extends BaseTest {
 
         assertTrue(login.isErrorShown(), "An error message should be shown");
         assertEquals(login.errorMessage(), expectedError);
-        assertTrue(driver().getCurrentUrl().replaceAll("/$", "").equals(Config.baseUrl()),
-                "User should stay on the login page");
+        assertEquals(login.currentPath(), "", "User should stay on the login page");
+    }
+
+    @Test(description = "Opening the products page without logging in is refused")
+    public void productsPageRequiresLogin() {
+        LoginPage login = new LoginPage(driver()).openDirectly("/inventory.html");
+
+        assertTrue(login.isErrorShown(), "An error message should be shown");
+        assertEquals(login.errorMessage(), NOT_LOGGED_IN_ERROR);
+    }
+
+    @Test(description = "Logging out ends the session: the products page is refused afterwards")
+    public void logoutEndsSession() {
+        LoginPage login = loginAsStandardUser().logout();
+        assertTrue(login.isOnLoginPage(), "Logout should return to the login page");
+
+        login.openDirectly("/inventory.html");
+        assertEquals(login.errorMessage(), NOT_LOGGED_IN_ERROR, "Session should be gone after logout");
     }
 }
